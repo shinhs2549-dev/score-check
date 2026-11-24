@@ -206,6 +206,10 @@ const esc = (t) => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>
 
 function showDone(d) {
   const ok = d.status === 'signed';
+  if (d.status === 'paper') {
+    $('v-done').innerHTML = `<div class="ic" style="background:var(--ok2);color:var(--ok)">✓</div><h2>제출 완료</h2><p>종이로 확인서를 제출한 것으로 처리됐어요.<br>따로 서명하지 않아도 돼요.</p>`;
+    return sub('v-done');
+  }
   $('v-done').innerHTML = ok
     ? `<div class="ic" style="background:var(--ok2);color:var(--ok)">✓</div><h2>서명 완료</h2><p>${ts(d.at)}에 제출했어요.<br>수고했어요!</p>${d.signature ? `<img class="sigimg" src="${d.signature}" alt="서명">` : ''}`
     : `<div class="ic" style="background:var(--bad2);color:var(--bad)">!</div><h2>이의 제출 완료</h2><p>${ts(d.at)}에 선생님께 전달됐어요.<br>확인 후 연락드릴게요.</p><p style="margin-top:12px;text-align:left;background:#f6f7fa;border-radius:10px;padding:12px;color:var(--ink)">${esc(d.objection || '')}</p>`;

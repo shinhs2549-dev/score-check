@@ -33,7 +33,7 @@
   .desc{color:var(--sub);font-size:13px;line-height:1.55;margin-bottom:12px}
   .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .sp{flex:1}
-  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+  .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
   .stat{background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 1px 2px rgba(20,30,50,.05);cursor:pointer;border:2px solid transparent}
   .stat.on{border-color:var(--pri)}
   .stat .n{font-size:26px;font-weight:800;line-height:1.1}
@@ -48,6 +48,9 @@
   .b-view{background:var(--warn2);color:var(--warn)}
   .b-ok{background:var(--ok2);color:var(--ok)}
   .b-bad{background:var(--bad2);color:var(--bad)}
+  .b-paper{background:var(--pri2);color:var(--pri)}
+  .done-line{grid-column:1/-1;font-size:13.5px;color:var(--sub);padding:2px 4px}
+  .done-line b{color:var(--ok);font-size:15px}
   .sig{height:30px;max-width:110px;object-fit:contain;display:block}
   .tiny{font-size:12px;color:var(--sub)}
   .obj{font-size:12.5px;color:var(--bad);max-width:260px;line-height:1.4;margin-top:3px}
@@ -231,16 +234,17 @@ async function loadAll() {
   render(); renderFiles();
   if (!STU.length) document.querySelector('.tab[data-t=reg]').click();
 }
-const stOf = (sid) => CONF[sid]?.status === 'signed' ? 'ok' : CONF[sid]?.status === 'objection' ? 'bad' : VIEWS[sid] ? 'view' : 'none';
-const ST_LABEL = { none: '미조회', view: '조회만 함', ok: '서명 완료', bad: '이의 제기' };
+const stOf = (sid) => CONF[sid]?.status === 'signed' ? 'ok' : CONF[sid]?.status === 'paper' ? 'paper' : CONF[sid]?.status === 'objection' ? 'bad' : VIEWS[sid] ? 'view' : 'none';
+const ST_LABEL = { none: '미조회', view: '조회만 함', ok: '서명 완료', paper: '종이 제출', bad: '이의 제기' };
 
 // ---------- 현황 ----------
 $('f-ban').onchange = $('f-q').oninput = () => render();
 function render() {
-  const cnt = { all: STU.length, none: 0, view: 0, ok: 0, bad: 0 };
+  const cnt = { all: STU.length, none: 0, view: 0, ok: 0, paper: 0, bad: 0 };
   STU.forEach(s => cnt[stOf(s.sid)]++);
-  $('stats').innerHTML = [['all','전체'],['none','미조회'],['view','조회만 함'],['ok','서명 완료'],['bad','이의 제기']].map(([k, l]) =>
-    `<div class="stat ${FILTER===k?'on':''}" data-k="${k}"><div class="n" style="color:${{all:'var(--ink)',none:'var(--mute)',view:'var(--warn)',ok:'var(--ok)',bad:'var(--bad)'}[k]}">${cnt[k]}</div><div class="l">${l}</div></div>`).join('');
+  $('stats').innerHTML = [['all','전체'],['none','미조회'],['view','조회만 함'],['ok','서명 완료'],['paper','종이 제출'],['bad','이의 제기']].map(([k, l]) =>
+    `<div class="stat ${FILTER===k?'on':''}" data-k="${k}"><div class="n" style="color:${{all:'var(--ink)',none:'var(--mute)',view:'var(--warn)',ok:'var(--ok)',paper:'var(--pri)',bad:'var(--bad)'}[k]}">${cnt[k]}</div><div class="l">${l}</div></div>`).join('') +
+    `<div class="done-line">확인 완료 <b>${cnt.ok + cnt.paper}</b> / ${cnt.all}명 (서명 ${cnt.ok} + 종이 ${cnt.paper})</div>`;
   document.querySelectorAll('.stat').forEach(el => el.onclick = () => { FILTER = el.dataset.k; render(); });
 
   const ban = $('f-ban').value, q = $('f-q').value.trim();
@@ -257,12 +261,17 @@ function render() {
         <td class="tiny">${v ? `${ts(v.firstAt)}${v.count > 1 ? ` · ${v.count}회` : ''}` : '-'}</td>
         <td><span class="badge b-${st}">${ST_LABEL[st]}</span>${c ? `<div class="tiny">${ts(c.at)}</div>` : ''}${c?.objection ? `<div class="obj">${esc(c.objection)}</div>` : ''}</td>
         <td>${c?.signature ? `<img class="sig" src="${c.signature}">` : ''}</td>
-        <td>${c ? `<button class="btn sm line" data-reset="${s.sid}">초기화</button>` : ''}</td>
+        <td>${c ? `<button class="btn sm line" data-reset="${s.sid}">초기화</button>` : `<button class="btn sm ghost" data-paper="${s.sid}">종이 제출</button>`}</td>
       </tr>`;
     }).join('') + `</tbody>`;
+  document.querySelectorAll('[data-paper]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await setDoc(doc(db, 'sc_confirms', b.dataset.paper), { status: 'paper', at: serverTimestamp() }); toast('종이 제출로 체크했어요'); }
+    catch (e) { console.error(e); b.disabled = false; alert('저장 실패: ' + (e.code || e.message)); }
+  });
   document.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
     const s = STU.find(x => x.sid === b.dataset.reset);
-    if (!confirm(`${s.sid} ${s.name} 학생의 서명/이의 제출을 지울까요?\n학생이 다시 제출할 수 있게 돼요.`)) return;
+    if (!confirm(`${s.sid} ${s.name} 학생의 제출 기록(${ST_LABEL[stOf(s.sid)]})을 지울까요?\n다시 미제출 상태가 돼요.`)) return;
     await deleteDoc(doc(db, 'sc_confirms', s.sid)); toast('초기화했어요');
   });
 }
@@ -295,11 +304,11 @@ const outName = (f) => `${(META.course || '수행평가')}_${f.meta?.room ? '강
 function renderFiles() {
   if (!FILES.length) { $('file-list').innerHTML = `<p class="tiny">등록된 PDF가 없어요. '명단·점수 등록'에서 먼저 올려 주세요.</p>`; return; }
   $('file-list').innerHTML = FILES.map(f => {
-    const n = f.pages.length, ok = f.pages.filter(p => CONF[p.sid]?.status === 'signed').length;
+    const n = f.pages.length, ok = f.pages.filter(p => CONF[p.sid]?.status === 'signed').length, pp = f.pages.filter(p => CONF[p.sid]?.status === 'paper').length;
     const bans = [...new Set(f.pages.map(p => p.ban))].join('·');
     return `<div class="filecard">
       <div style="flex:1;min-width:0"><div class="nm">${f.meta?.room ? `강의실 ${esc(f.meta.room)}` : esc(f.fileName)} <span class="tiny">(${bans}반 · ${n}명)</span></div><div class="tiny">${esc(f.fileName)}</div></div>
-      <div class="prog"><i style="width:${n ? ok / n * 100 : 0}%"></i></div><div class="tiny" style="width:70px">서명 ${ok}/${n}</div>
+      <div class="prog"><i style="width:${n ? (ok + pp) / n * 100 : 0}%"></i></div><div class="tiny" style="width:120px">서명 ${ok}${pp ? ` + 종이 ${pp}` : ''} / ${n}</div>
       ${!f.b64 && !LOCAL[f.id] ? `<label class="btn sm line">원본 선택<input type="file" accept="application/pdf" data-local="${f.id}" hidden></label>` : ''}
       <button class="btn" data-dl="${f.id}" ${!f.b64 && !LOCAL[f.id] ? 'disabled' : ''}>서명본 받기</button>
     </div>`;

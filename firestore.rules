@@ -37,6 +37,11 @@ service cloud.firestore {
     // 서명/이의: 학생은 한 번만 제출(수정 불가), 선생님이 지우면 다시 제출 가능
     match /sc_confirms/{sid} {
       allow read: if isTeacher() || isMe(sid);
+      // 선생님: 종이 제출 체크
+      allow create: if isTeacher()
+        && request.resource.data.keys().hasOnly(['status', 'at'])
+        && request.resource.data.status == 'paper';
+      // 학생: 서명 또는 이의 제출
       allow create: if isMe(sid)
         && request.resource.data.keys().hasOnly(['status', 'signature', 'objection', 'at'])
         && request.resource.data.status in ['signed', 'objection']
