@@ -95,6 +95,7 @@
     <div class="tabs">
       <button class="tab on" data-t="status">확인 현황</button>
       <button class="tab" data-t="pdf">서명본 PDF</button>
+      <button class="tab" data-t="sms">문자 보내기</button>
       <button class="tab" data-t="reg">명단·점수 등록</button>
     </div>
 
@@ -128,6 +129,29 @@
     </section>
 
     <!-- 등록 -->
+    <section id="t-sms" class="hidden">
+      <div class="card">
+        <h2>미확인 학생에게 문자 보내기</h2>
+        <p class="desc">휴대폰에서 이 페이지를 열고 버튼을 누르면 메시지 앱이 번호·문구가 채워진 채로 열려요. <b>전송</b>만 누르면 됩니다. 서명·종이 제출이 끝난 학생은 목록에서 자동으로 빠져요.</p>
+        <div class="bar" style="margin-bottom:12px">
+          <span class="tiny" id="sms-sum"></span><span class="sp"></span>
+          <button class="btn line sm" id="sms-reset-sent">보냄 표시 지우기</button>
+        </div>
+        <div id="sms-list"></div>
+      </div>
+      <div class="card">
+        <details id="sms-setup">
+          <summary style="cursor:pointer;font-weight:800">연락처·문구 설정</summary>
+          <p class="desc" style="margin-top:10px">연락처는 <b>이 기기에만</b> 저장되고 서버에는 올라가지 않아요. 한 줄에 '학번 이름 전화번호'.</p>
+          <textarea id="sms-phones" placeholder="30401	고수환	010-0000-0000"></textarea>
+          <div class="bar" style="margin:8px 0 16px"><button class="btn ghost" id="sms-save-phones">연락처 저장</button><span class="tiny" id="sms-phone-msg"></span></div>
+          <p class="desc">문구 — <code>{이름}</code>은 학생 이름으로 바뀌어요.</p>
+          <textarea id="sms-body" style="min-height:260px"></textarea>
+          <div class="bar" style="margin-top:8px"><button class="btn ghost" id="sms-save-body">문구 저장</button><button class="btn line" id="sms-default-body">기본 문구로</button></div>
+        </details>
+      </div>
+    </section>
+
     <section id="t-reg" class="hidden">
       <div class="card">
         <div class="step"><div class="k">1</div><div class="c">
@@ -212,13 +236,14 @@ onAuthStateChanged(auth, async (u) => {
   $('v-login').classList.add('hidden'); $('v-app').classList.remove('hidden');
   await loadAll();
   unsubs.push(onSnapshot(collection(db, 'sc_views'), s => { VIEWS = {}; s.forEach(d => VIEWS[d.id] = d.data()); render(); }));
-  unsubs.push(onSnapshot(collection(db, 'sc_confirms'), s => { CONF = {}; s.forEach(d => CONF[d.id] = d.data()); render(); renderFiles(); }));
+  unsubs.push(onSnapshot(collection(db, 'sc_confirms'), s => { CONF = {}; s.forEach(d => CONF[d.id] = d.data()); render(); renderFiles(); if (!$('t-sms').classList.contains('hidden')) renderSms(); }));
 });
 
 // ---------- 탭 ----------
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-  ['status','pdf','reg'].forEach(t => $('t-' + t).classList.toggle('hidden', t !== b.dataset.t));
+  ['status','pdf','sms','reg'].forEach(t => $('t-' + t).classList.toggle('hidden', t !== b.dataset.t));
+  if (b.dataset.t === 'sms') renderSms();
 });
 
 // ---------- 데이터 ----------
@@ -292,6 +317,63 @@ $('copy-msg').onclick = () => {
 - 비밀번호: 본인 휴대폰 번호 뒤 4자리
 - 점수가 다르면 '점수에 이의가 있어요'로 제출해 주세요.${dl ? `\n- 마감: ${dl}` : ''}`);
 };
+
+// ---------- 문자 보내기 (연락처는 이 기기 localStorage에만) ----------
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+             set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const DEFAULT_BODY = () => `[양일고] ${META.title || '수행평가 점수 확인'} 안내
+
+{이름} 학생, 수능 치르느라 정말 고생 많았어요! 그동안 쏟은 노력만큼 좋은 결과 있기를 진심으로 응원합니다.
+
+아래 링크에 들어가 본인 수행평가 점수를 확인하고 서명해 주세요.
+
+▶ ${STUDENT_URL}
+
+- 학번: 5자리 (예: 30401)
+- 비밀번호: 본인 휴대폰 번호 뒤 4자리
+- 점수가 다르면 '점수에 이의가 있어요'로 제출해 주세요.
+- 마감: 오늘 11월 24일(화)까지
+
+※ 이 링크는 여행지리 담당 이인승 선생님이 직접 만든 학교 점수 확인 페이지예요. 보이스피싱이나 스미싱 링크가 아니니 안심하고 들어와도 됩니다. 개인정보나 금융정보는 절대 묻지 않아요.`;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const smsHref = (phone, body) => `sms:${phone.replace(/[^\d]/g, '')}${isIOS ? '&' : '?'}body=${encodeURIComponent(body)}`;
+function phoneMap() { return LS.get('sc_phones', {}); }
+function renderSms() {
+  if (!$('sms-body').value) $('sms-body').value = LS.get('sc_sms_body', '') || DEFAULT_BODY();
+  const ph = phoneMap(), sent = LS.get('sc_sms_sent', {});
+  if (!$('sms-phones').value && Object.keys(ph).length) $('sms-phones').value = Object.entries(ph).map(([s, v]) => `${s}\t${v.name}\t${v.phone}`).join('\n');
+  const left = STU.filter(s => !CONF[s.sid]);
+  const nPh = left.filter(s => ph[s.sid]).length, nSent = left.filter(s => sent[s.sid]).length;
+  $('sms-sum').textContent = `미확인 ${left.length}명 · 번호 있음 ${nPh}명 · 보냄 ${nSent}명`;
+  if (!Object.keys(ph).length) $('sms-setup').open = true;
+  $('sms-list').innerHTML = !left.length ? `<p class="tiny">미확인 학생이 없어요. 모두 확인 완료!</p>` : left.map(s => {
+    const p = ph[s.sid], sv = sent[s.sid];
+    const body = $('sms-body').value.replaceAll('{이름}', s.name);
+    return `<div class="filecard" style="${sv ? 'opacity:.55' : ''}">
+      <div style="flex:1;min-width:0"><div class="nm">${esc(s.name)} <span class="tiny">${s.sid}${VIEWS[s.sid] ? ' · 조회함' : ''}</span></div><div class="tiny">${p ? esc(p.phone) : '번호 없음 — 아래 설정에서 연락처를 넣어 주세요'}${sv ? ` · ${esc(sv)} 보냄` : ''}</div></div>
+      ${p ? `<a class="btn${sv ? ' line' : ''}" style="text-decoration:none;padding:12px 16px" href="${smsHref(p.phone, body)}" data-sent="${s.sid}">${sv ? '다시 보내기' : '문자 보내기'}</a>` : ''}
+    </div>`;
+  }).join('');
+  document.querySelectorAll('[data-sent]').forEach(a => a.addEventListener('click', () => {
+    const sentNow = LS.get('sc_sms_sent', {}); const d = new Date();
+    sentNow[a.dataset.sent] = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; LS.set('sc_sms_sent', sentNow);
+    setTimeout(renderSms, 800);
+  }));
+}
+$('sms-save-phones').onclick = () => {
+  const map = {}; let bad = 0;
+  $('sms-phones').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => {
+    const sid = (l.match(/(?<!\d)(\d{5})(?!\d)/) || [])[1], ph = (l.match(/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/) || [])[0];
+    const stu = sid && STU.find(s => s.sid === sid);
+    if (stu && ph) map[sid] = { name: stu.name, phone: ph.replace(/[\s.]/g, '-') }; else bad++;
+  });
+  LS.set('sc_phones', map);
+  $('sms-phone-msg').textContent = `${Object.keys(map).length}명 저장${bad ? ` · 못 읽은 줄 ${bad}개` : ''}`;
+  renderSms();
+};
+$('sms-save-body').onclick = () => { LS.set('sc_sms_body', $('sms-body').value); renderSms(); toast('문구 저장'); };
+$('sms-default-body').onclick = () => { $('sms-body').value = DEFAULT_BODY(); LS.set('sc_sms_body', ''); renderSms(); };
+$('sms-reset-sent').onclick = () => { LS.set('sc_sms_sent', {}); renderSms(); };
 
 // ---------- 서명본 PDF ----------
 const b64ToBytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
