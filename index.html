@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>수행평가 점수 확인</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{--bg:#f3f5f9;--card:#fff;--ink:#16202e;--sub:#5d6b7e;--line:#e2e7ef;--pri:#2350c8;--pri2:#e8eefc;--ok:#1a8f55;--ok2:#e5f6ec;--bad:#c8372d;--bad2:#fdecea}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Pretendard,-apple-system,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:460px;margin:0 auto;padding:28px 18px 60px}
+  .brand{font-size:13px;color:var(--sub);font-weight:600;letter-spacing:.02em}
+  h1{font-size:22px;font-weight:800;margin:6px 0 4px;line-height:1.35}
+  .lead{font-size:14px;color:var(--sub);margin-bottom:22px;line-height:1.55}
+  .card{background:var(--card);border-radius:18px;padding:22px 20px;box-shadow:0 1px 2px rgba(20,30,50,.05),0 6px 20px rgba(20,30,50,.05);margin-bottom:14px}
+  label{display:block;font-size:13px;font-weight:700;color:var(--sub);margin:0 0 6px}
+  input[type=text],input[type=password],textarea{width:100%;font:inherit;font-size:18px;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fbfcfe;outline:none;transition:border .15s}
+  input:focus,textarea:focus{border-color:var(--pri);background:#fff}
+  textarea{font-size:15px;min-height:110px;resize:vertical;line-height:1.5}
+  .field{margin-bottom:16px}
+  .hint{font-size:12.5px;color:var(--sub);margin-top:6px}
+  .btn{display:block;width:100%;font:inherit;font-size:16px;font-weight:700;padding:15px;border:0;border-radius:13px;cursor:pointer;background:var(--pri);color:#fff;transition:opacity .15s}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.ghost{background:var(--pri2);color:var(--pri)}
+  .btn.line{background:#fff;color:var(--sub);border:1.5px solid var(--line)}
+  .btn.danger{background:var(--bad2);color:var(--bad)}
+  .row2{display:flex;gap:10px}
+  .row2 .btn{flex:1}
+  .err{color:var(--bad);font-size:14px;font-weight:600;margin-top:12px;min-height:20px}
+  .who{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+  .who b{font-size:20px}
+  .who span{color:var(--sub);font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:12px 2px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.sc{text-align:right;font-weight:700;font-size:17px;white-space:nowrap}
+  td.sc small{font-weight:500;color:var(--sub);font-size:13px}
+  tr.total td{border-bottom:0;padding-top:14px;font-weight:800}
+  tr.total td.sc{font-size:20px;color:var(--pri)}
+  .pad-box{position:relative;border:1.5px dashed #b9c4d6;border-radius:14px;background:#fff;touch-action:none;margin-bottom:10px}
+  .pad-box canvas{display:block;width:100%;height:170px;border-radius:14px;touch-action:none}
+  .pad-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b3bccb;font-size:15px;pointer-events:none}
+  .check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;margin:14px 0 16px;cursor:pointer}
+  .check input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--pri)}
+  .done{text-align:center;padding:30px 20px}
+  .done .ic{width:62px;height:62px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:30px}
+  .done h2{font-size:20px;margin-bottom:6px}
+  .done p{color:var(--sub);font-size:14px;line-height:1.6}
+  .sigimg{max-width:220px;max-height:80px;margin:16px auto 0;display:block;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff}
+  .sec-title{font-size:15px;font-weight:800;margin-bottom:12px}
+  .hidden{display:none!important}
+  .logout{background:none;border:0;color:var(--sub);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer;margin:18px auto 0;display:block}
+  .spin{text-align:center;color:var(--sub);padding:40px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">양일고등학교 · <span id="tname"></span> 선생님</div>
+  <h1 id="title">수행평가 점수 확인</h1>
+  <p class="lead">본인 점수를 확인하고 서명해 주세요.</p>
+
+  <!-- 로그인 -->
+  <div id="v-login" class="card hidden">
+    <div class="field">
+      <label for="sid">학번 (5자리)</label>
+      <input id="sid" type="text" inputmode="numeric" maxlength="5" placeholder="예: 30401" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="pw">비밀번호</label>
+      <input id="pw" type="password" inputmode="numeric" maxlength="4" placeholder="휴대폰 번호 뒤 4자리" autocomplete="off">
+      <div class="hint">본인 휴대폰 번호의 마지막 4자리예요.</div>
+    </div>
+    <button id="btn-login" class="btn">확인하기</button>
+    <div id="login-err" class="err"></div>
+  </div>
+
+  <div id="v-loading" class="spin">불러오는 중…</div>
+
+  <!-- 점수 -->
+  <div id="v-main" class="hidden">
+    <div class="card">
+      <div class="who"><b id="s-name"></b><span id="s-sid"></span></div>
+      <table id="s-table"></table>
+    </div>
+
+    <!-- 선택 -->
+    <div id="v-choose" class="card hidden">
+      <div class="sec-title">점수를 확인했나요?</div>
+      <div class="row2">
+        <button class="btn" id="go-sign">맞아요, 서명할게요</button>
+      </div>
+      <div style="height:10px"></div>
+      <button class="btn danger" id="go-obj">점수에 이의가 있어요</button>
+    </div>
+
+    <!-- 서명 -->
+    <div id="v-sign" class="card hidden">
+      <div class="sec-title">아래 칸에 서명해 주세요</div>
+      <div class="pad-box"><canvas id="pad"></canvas><div class="pad-ph" id="pad-ph">여기에 손가락으로 서명</div></div>
+      <div class="row2"><button class="btn line" id="pad-clear" style="padding:10px;font-size:14px">다시 쓰기</button></div>
+      <label class="check"><input type="checkbox" id="agree"><span>위 수행평가 점수를 확인하였으며, 이의가 없음을 확인합니다.</span></label>
+      <button class="btn" id="btn-sign" disabled>서명 제출</button>
+      <div style="height:8px"></div>
+      <button class="btn line" id="sign-back">뒤로</button>
+      <div class="err" id="sign-err"></div>
+    </div>
+
+    <!-- 이의 -->
+    <div id="v-obj" class="card hidden">
+      <div class="sec-title">어떤 점이 다른가요?</div>
+      <textarea id="obj-text" maxlength="1000" placeholder="예: 슬로시티 평가 점수가 제가 알던 것과 달라요. 채점 기준을 확인하고 싶어요."></textarea>
+      <div class="hint" style="margin-bottom:14px">선생님께 전달돼요. 확인 후 연락드릴게요.</div>
+      <button class="btn danger" id="btn-obj" disabled>이의 제출</button>
+      <div style="height:8px"></div>
+      <button class="btn line" id="obj-back">뒤로</button>
+      <div class="err" id="obj-err"></div>
+    </div>
+
+    <!-- 완료 -->
+    <div id="v-done" class="card done hidden"></div>
+
+    <button class="logout" id="btn-logout">로그아웃</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, EMAIL_DOMAIN, TEACHER_NAME } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+await setPersistence(auth, browserSessionPersistence); // 창 닫으면 로그아웃
+
+const $ = (id) => document.getElementById(id);
+$('tname').textContent = TEACHER_NAME;
+const show = (...ids) => ['v-login','v-loading','v-main'].forEach(v => $(v).classList.toggle('hidden', !ids.includes(v)));
+const sub = (id) => ['v-choose','v-sign','v-obj','v-done'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+const fmt = (n) => (n == null ? '-' : (Number.isInteger(n) ? n : n.toFixed(2)).toString());
+const ts = (t) => { if (!t) return ''; const d = t.toDate ? t.toDate() : new Date(t); return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+
+let SID = null;
+
+// ---------- 로그인 ----------
+async function login() {
+  const sid = $('sid').value.trim(), pw = $('pw').value.trim();
+  $('login-err').textContent = '';
+  if (!/^\d{5}$/.test(sid)) return $('login-err').textContent = '학번 5자리를 입력하세요.';
+  if (!/^\d{4}$/.test(pw)) return $('login-err').textContent = '비밀번호 4자리를 입력하세요.';
+  $('btn-login').disabled = true;
+  try {
+    await signInWithEmailAndPassword(auth, `${sid}@${EMAIL_DOMAIN}`, sid + pw);
+  } catch (e) {
+    const c = e.code || '';
+    $('login-err').textContent =
+      c.includes('too-many-requests') ? '시도가 너무 많아요. 잠시 후 다시 해 주세요.' :
+      c.includes('network') ? '인터넷 연결을 확인해 주세요.' :
+      '학번 또는 비밀번호가 맞지 않아요. 계속 안 되면 선생님께 말해 주세요.';
+  }
+  $('btn-login').disabled = false;
+}
+$('btn-login').onclick = login;
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('sid').addEventListener('input', e => { if (e.target.value.length === 5) $('pw').focus(); });
+$('btn-logout').onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { SID = null; show('v-login'); return; }
+  SID = user.email.split('@')[0];
+  show('v-loading');
+  try { await loadMine(); show('v-main'); }
+  catch (e) { console.error(e); await signOut(auth); show('v-login'); $('login-err').textContent = '등록된 점수가 없어요. 선생님께 문의해 주세요.'; }
+});
+
+// ---------- 내 점수 ----------
+async function loadMine() {
+  const [meta, st, cf] = await Promise.all([
+    getDoc(doc(db, 'sc_meta', 'config')),
+    getDoc(doc(db, 'sc_students', SID)),
+    getDoc(doc(db, 'sc_confirms', SID)),
+  ]);
+  if (!st.exists()) throw new Error('no student');
+  const m = meta.exists() ? meta.data() : { subjects: [] };
+  if (m.title) { $('title').textContent = m.title; document.title = m.title; }
+  const s = st.data();
+  $('s-name').textContent = s.name;
+  $('s-sid').textContent = `${s.ban}반 ${s.num}번 · ${SID}`;
+  const subs = m.subjects || [];
+  $('s-table').innerHTML = s.scores.map((v, i) => {
+    const sj = subs[i] || { name: `평가 ${i+1}` };
+    return `<tr><td>${esc(sj.name)}</td><td class="sc">${fmt(v)}${sj.max ? ` <small>/ ${fmt(sj.max)}</small>` : ''}</td></tr>`;
+  }).join('') + `<tr class="total"><td>합계</td><td class="sc">${fmt(s.total)}</td></tr>`;
+
+  if (cf.exists()) showDone(cf.data());
+  else sub('v-choose');
+
+  // 조회 기록
+  const vref = doc(db, 'sc_views', SID);
+  const v = await getDoc(vref);
+  if (!v.exists()) await setDoc(vref, { firstAt: serverTimestamp(), lastAt: serverTimestamp(), count: 1 });
+  else await setDoc(vref, { lastAt: serverTimestamp(), count: increment(1) }, { merge: true });
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function showDone(d) {
+  const ok = d.status === 'signed';
+  $('v-done').innerHTML = ok
+    ? `<div class="ic" style="background:var(--ok2);color:var(--ok)">✓</div><h2>서명 완료</h2><p>${ts(d.at)}에 제출했어요.<br>수고했어요!</p>${d.signature ? `<img class="sigimg" src="${d.signature}" alt="서명">` : ''}`
+    : `<div class="ic" style="background:var(--bad2);color:var(--bad)">!</div><h2>이의 제출 완료</h2><p>${ts(d.at)}에 선생님께 전달됐어요.<br>확인 후 연락드릴게요.</p><p style="margin-top:12px;text-align:left;background:#f6f7fa;border-radius:10px;padding:12px;color:var(--ink)">${esc(d.objection || '')}</p>`;
+  $('v-done').innerHTML += `<p style="margin-top:16px;font-size:12.5px">수정이 필요하면 선생님께 말해 주세요.</p>`;
+  sub('v-done');
+}
+
+// ---------- 서명 패드 ----------
+const cv = $('pad'), ctx = cv.getContext('2d');
+let drawing = false, drawn = false, last = null, box = null;
+function sizePad() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111a3a'; ctx.lineWidth = 3.2;
+  drawn = false; box = null; $('pad-ph').classList.remove('hidden'); updSign();
+}
+const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const grow = (p) => { box = box ? { x0: Math.min(box.x0, p.x), y0: Math.min(box.y0, p.y), x1: Math.max(box.x1, p.x), y1: Math.max(box.y1, p.y) } : { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e); grow(last); ctx.beginPath(); ctx.arc(last.x, last.y, 1.4, 0, Math.PI*2); ctx.fillStyle = '#111a3a'; ctx.fill(); });
+cv.addEventListener('pointermove', e => {
+  if (!drawing) return; e.preventDefault();
+  const p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; grow(p);
+  if (!drawn) { drawn = true; $('pad-ph').classList.add('hidden'); updSign(); }
+});
+['pointerup','pointercancel','pointerleave'].forEach(t => cv.addEventListener(t, () => drawing = false));
+$('pad-clear').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); sizePad(); };
+window.addEventListener('resize', () => { if (!$('v-sign').classList.contains('hidden') && !drawn) sizePad(); });
+
+function sigPNG() { // 그린 부분만 잘라서 작게
+  const dpr = window.devicePixelRatio || 1, pad = 8;
+  const sx = Math.max(0, (box.x0 - pad) * dpr), sy = Math.max(0, (box.y0 - pad) * dpr);
+  const sw = Math.min(cv.width - sx, (box.x1 - box.x0 + pad * 2) * dpr), sh = Math.min(cv.height - sy, (box.y1 - box.y0 + pad * 2) * dpr);
+  const k = Math.min(1, 520 / sw, 180 / sh);
+  const o = document.createElement('canvas'); o.width = Math.max(1, Math.round(sw * k)); o.height = Math.max(1, Math.round(sh * k));
+  o.getContext('2d').drawImage(cv, sx, sy, sw, sh, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+function updSign() {
+  const tooSmall = !box || (box.x1 - box.x0 < 25 && box.y1 - box.y0 < 25);
+  $('btn-sign').disabled = !(drawn && !tooSmall && $('agree').checked);
+}
+$('agree').onchange = updSign;
+cv.addEventListener('pointerup', updSign);
+
+$('go-sign').onclick = () => { sub('v-sign'); $('agree').checked = false; requestAnimationFrame(sizePad); };
+$('go-obj').onclick = () => sub('v-obj');
+$('sign-back').onclick = $('obj-back').onclick = () => sub('v-choose');
+$('obj-text').oninput = () => $('btn-obj').disabled = $('obj-text').value.trim().length < 2;
+
+async function submit(data, btn, errEl) {
+  btn.disabled = true; $(errEl).textContent = '';
+  try {
+    await setDoc(doc(db, 'sc_confirms', SID), { ...data, at: serverTimestamp() });
+    const cf = await getDoc(doc(db, 'sc_confirms', SID));
+    showDone(cf.data());
+  } catch (e) {
+    console.error(e);
+    $(errEl).textContent = e.code === 'permission-denied' ? '이미 제출했어요. 새로고침해 보세요.' : '제출에 실패했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.';
+    btn.disabled = false;
+  }
+}
+$('btn-sign').onclick = () => submit({ status: 'signed', signature: sigPNG() }, $('btn-sign'), 'sign-err');
+$('btn-obj').onclick = () => submit({ status: 'objection', objection: $('obj-text').value.trim() }, $('btn-obj'), 'obj-err');
+</script>
+</body>
+</html>

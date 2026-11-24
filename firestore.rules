@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ▼ 선생님 이메일(소문자) — firebase-config.js 의 TEACHER_EMAIL 과 똑같이
+    function isTeacher() {
+      return request.auth != null && request.auth.token.email == 'shinhs2549@gmail.com';
+    }
+    // 학생 계정 이메일 앞부분 = 학번
+    function isMe(sid) {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email.split('@')[0] == sid;
+    }
+
+    // 평가 제목·항목
+    match /sc_meta/{id} {
+      allow read: if request.auth != null;
+      allow write: if isTeacher();
+    }
+    // 원본 PDF (선생님만)
+    match /sc_files/{id} {
+      allow read, write: if isTeacher();
+    }
+    // 학생 점수: 본인 것만 읽기
+    match /sc_students/{sid} {
+      allow read: if isTeacher() || isMe(sid);
+      allow write: if isTeacher();
+    }
+    // 조회 기록
+    match /sc_views/{sid} {
+      allow read: if isTeacher() || isMe(sid);
+      allow create, update: if isMe(sid)
+        && request.resource.data.keys().hasOnly(['firstAt', 'lastAt', 'count']);
+      allow delete: if isTeacher();
+    }
+    // 서명/이의: 학생은 한 번만 제출(수정 불가), 선생님이 지우면 다시 제출 가능
+    match /sc_confirms/{sid} {
+      allow read: if isTeacher() || isMe(sid);
+      allow create: if isMe(sid)
+        && request.resource.data.keys().hasOnly(['status', 'signature', 'objection', 'at'])
+        && request.resource.data.status in ['signed', 'objection']
+        && request.resource.data.at == request.time
+        && (request.resource.data.status != 'signed'
+            || (request.resource.data.signature is string
+                && request.resource.data.signature.size() < 300000))
+        && (!('objection' in request.resource.data)
+            || (request.resource.data.objection is string
+                && request.resource.data.objection.size() < 2000));
+      allow delete: if isTeacher();
+    }
+  }
+}
