@@ -124,7 +124,7 @@
         <h2>서명본 PDF 받기</h2>
         <p class="desc">등록한 원본 PDF의 비고 칸에 학생 서명을 넣어서 내려받아요. 서명하지 않은 학생 칸은 비어 있어요. 언제든 다시 받으면 최신 서명이 반영돼요.</p>
         <div id="file-list"></div>
-        <div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn" id="dl-all">전체 합본 한 파일로 받기</button></div>
+        <div class="bar" style="margin-top:12px"><span class="sp"></span><button class="btn ghost" id="dl-signed">서명한 학생 페이지만 받기 (인쇄용)</button><button class="btn" id="dl-all">전체 합본 한 파일로 받기</button></div>
       </div>
     </section>
 
@@ -413,6 +413,21 @@ $('dl-all').onclick = async () => {
     download(await PDFCore.mergePdfs(PDFLib, list), `${META.course || '수행평가'}_전체_서명본.pdf`);
   } catch (e) { console.error(e); alert('PDF 만들기 실패: ' + e.message); }
   $('dl-all').disabled = false;
+};
+$('dl-signed').onclick = async () => {
+  if (FILES.some(f => !srcBytes(f))) return alert('원본이 없는 파일이 있어요. 먼저 "원본 선택"을 해 주세요.');
+  const sm = sigMap();
+  const picks = FILES.flatMap((f, fi) => f.pages.filter(p => sm[p.sid]).map(p => ({ sid: p.sid, fi, pi: p.pageIndex })))
+    .sort((a, b) => a.sid.localeCompare(b.sid));
+  if (!picks.length) return toast('아직 서명한 학생이 없어요');
+  $('dl-signed').disabled = true;
+  try {
+    const list = [];
+    for (const f of FILES) list.push((await PDFCore.stampPdf(PDFLib, srcBytes(f), f, sm)).bytes);
+    download(await PDFCore.pickPages(PDFLib, list, picks.map(x => [x.fi, x.pi])), `${META.course || '수행평가'}_서명완료_${picks.length}명.pdf`);
+    toast(`서명한 ${picks.length}명 페이지만 담았어요`);
+  } catch (e) { console.error(e); alert('PDF 만들기 실패: ' + e.message); }
+  $('dl-signed').disabled = false;
 };
 
 // ---------- 등록 ----------

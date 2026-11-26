@@ -139,7 +139,18 @@
     return out.save();
   }
 
-  const api = { parsePdf, stampPdf, mergePdfs };
+  // 여러 PDF에서 원하는 쪽만 골라 순서대로 한 파일로: picks = [[파일번호, 쪽번호], ...]
+  async function pickPages(PDFLib, list, picks) {
+    const out = await PDFLib.PDFDocument.create();
+    const srcs = await Promise.all(list.map((b) => PDFLib.PDFDocument.load(b)));
+    for (const [fi, pi] of picks) {
+      const [pg] = await out.copyPages(srcs[fi], [pi]);
+      out.addPage(pg);
+    }
+    return out.save();
+  }
+
+  const api = { parsePdf, stampPdf, mergePdfs, pickPages };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PDFCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
